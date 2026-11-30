@@ -12,29 +12,29 @@ import {
 import { AsyncState } from "./AsyncState"
 import { AnyAsyncState, AsyncStateDataFromDeps, AsyncStateDeps } from "./presenterHelpers"
 
+type BasePresenterPublic<T extends object, D extends AsyncStateDeps> = {
+  props: T
+  get rawAsyncDeps(): D
+  get asyncDeps(): AsyncStateDataFromDeps<D>
+  syncProps(props: T): Promise<AnyAsyncState[]>
+  get asyncDepsLoaded(): boolean
+  reloadOnPropChange(): Promise<unknown[]>
+  afterMount(): void | Promise<void>
+  afterMountBase(): void | Promise<void>
+  afterMountOrPropChange(): void | Promise<void>
+  afterMountOrPropChangeBase(): void | Promise<void>
+  destroyAfterMountOrOnPropChangeDestructors(): void
+  reaction<U>(
+    expression: () => U,
+    effect: (val: U, prev: U | undefined) => void,
+    options?: IReactionOptions<U, boolean> & { withProps?: boolean },
+  ): void
+  autorun(view: () => void, options?: IAutorunOptions & { withProps?: boolean }): void
+} & Destructible
+
 export const BasePresenter =
   <T extends object>() =>
   <D extends AsyncStateDeps>(asyncDependencies?: (props: T) => D) => {
-    type BasePresenterPublic = {
-      props: T
-      get rawAsyncDeps(): D
-      get asyncDeps(): AsyncStateDataFromDeps<D>
-      syncProps(props: T): Promise<AnyAsyncState[]>
-      get asyncDepsLoaded(): boolean
-      reloadOnPropChange(): Promise<unknown[]>
-      afterMount(): void | Promise<void>
-      afterMountBase(): void | Promise<void>
-      afterMountOrPropChange(): void | Promise<void>
-      afterMountOrPropChangeBase(): void | Promise<void>
-      destroyAfterMountOrOnPropChangeDestructors(): void
-      reaction<U>(
-        expression: () => U,
-        effect: (val: U, prev: U | undefined) => void,
-        options?: IReactionOptions<U, boolean> & { withProps?: boolean },
-      ): void
-      autorun(view: () => void, options?: IAutorunOptions & { withProps?: boolean }): void
-    } & Destructible
-
     @ga.observableClass.exclude([
       "props",
       "lifecyclePhase",
@@ -45,7 +45,7 @@ export const BasePresenter =
       "deferredPropChangeEntries",
       "propChangeSubscriptionDestructors",
     ])
-    class BasePresenter extends Destructible implements BasePresenterPublic {
+    class BasePresenter extends Destructible implements BasePresenterPublic<T, D> {
       private lifecyclePhase: "constructing" | "mounted" | "destroyed" = "constructing"
 
       private isInAfterMountOrPropChangeBase = false
@@ -390,5 +390,5 @@ export const BasePresenter =
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
     return BasePresenter as new (
       ...args: ConstructorParameters<typeof BasePresenter>
-    ) => BasePresenterPublic
+    ) => BasePresenterPublic<T, D>
   }
