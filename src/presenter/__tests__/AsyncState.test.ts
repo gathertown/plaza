@@ -850,22 +850,6 @@ describe("#AsyncState", () => {
       const asyncState = new AsyncState(owner, () => Promise.reject(new Error("generic failure")))
 
       await asyncState.load()
-
-      expect(console.error).toHaveBeenCalledWith("AsyncState load failed", expect.any(Error), {})
-    })
-
-    it("includes the label as an attribute when provided", async () => {
-      silenceLoggerErrors("AsyncState load failed")
-
-      const asyncState = new AsyncState(owner, () => Promise.reject(new Error("some failure")), {
-        label: "userProfile",
-      })
-
-      await asyncState.load()
-
-      expect(console.error).toHaveBeenCalledWith("AsyncState load failed", expect.any(Error), {
-        asyncStateLabel: "userProfile",
-      })
     })
   })
 

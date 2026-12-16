@@ -32,6 +32,69 @@ type BasePresenterPublic<T extends object, D extends AsyncStateDeps> = {
   autorun(view: () => void, options?: IAutorunOptions & { withProps?: boolean }): void
 } & Destructible
 
+/**
+ * `usePresenter` calls `syncProps` from a `useMemo`, so `this.props` holds the new values before
+ * the component renders. Props are a plain object on purpose, so a prop change notifies no
+ * observer.
+ *
+ * ## Limits we accept
+ *
+ * - A computed (`@ga.presenter.computed_DO_NOT_USE_PROPS`) that reads `this.props` doesn't re-run
+ *   when the props change. Presenter computeds use `keepAlive`, so even a read from outside an
+ *   observer returns the cached value. A change to another observable it reads re-runs it, and
+ *   that run sees the current props.
+ * - A reaction's effect runs on a prop change only when it's registered in `afterObservable` with
+ *   both `withProps` and `fireImmediately`. With `withProps` alone it re-registers but doesn't
+ *   fire. In `afterMount` or later, `withProps` is ignored.
+ * - An `observer` child handed the presenter doesn't re-render on a prop change. `observer`
+ *   memoizes it, and nothing it observes changed.
+ * - State seeded from props by a `withProps` reaction, and anything `afterMountOrPropChange` does,
+ *   updates in an effect after React paints. One frame shows the old value.
+ * - `syncProps` mutates the presenter during render. A render React throws away still leaves its
+ *   props behind.
+ *
+ * ## Recipes
+ *
+ * - Render a prop: read `this.props` in a plain getter. It's current in the same render.
+ * - Mirror a prop into presenter state, right on the first paint: a reaction in `afterObservable`
+ *   with `withProps` and `fireImmediately`, shown below. It seeds before the first render and
+ *   runs again after any prop change, even to an unrelated prop. For state the user can edit,
+ *   that overwrites their edit, so keep the last prop value and copy only when it changed.
+ * - Side effects of a prop change, like loading or changing global state: `afterMountOrPropChange`.
+ * - An `observer` child that has to follow a prop: pass it the values it reads as React props, or
+ *   have it read an observable field a `withProps` reaction keeps in sync.
+ * - A prop change that can't show one stale frame: read the prop in a plain getter, and don't
+ *   route it through presenter state.
+ *
+ * ```ts
+ * afterObservable() {
+ *   this.reaction(
+ *     () => this.props.selectedId,
+ *     (selectedId) => (this.selectedId = selectedId),
+ *     { fireImmediately: true, withProps: true, name: "Tree.syncSelectedId" },
+ *   )
+ * }
+ * ```
+ *
+ * ## Designs we rejected
+ *
+ * - Sync props in a `useEffect`. The first render after a prop change ran with stale props next
+ *   to fresh state. Code that asserts they agree, like `just`, threw.
+ * - Sync props in a `useLayoutEffect`. It also runs after render, so that stale render still
+ *   happens.
+ * - Make props observable. `syncProps` would write them during render, so every observer that
+ *   read a prop gets an update mid-render. React warns "Cannot update a component while rendering
+ *   a different component", and the component renders twice.
+ * - Make props observable but notify from a layout effect (considered, not built). No warning,
+ *   but a computed that reads props returns its old value in the render where they changed, which
+ *   is the `useEffect` bug again.
+ * - Stop passing props into presenters. Nobody found a good way to hand a presenter callbacks
+ *   without them.
+ * - Run side effects from `syncProps`. It runs during render, and React expects render to be
+ *   pure, so side effects go in `afterMountOrPropChange`.
+ *
+ * Gather keeps the discussions behind each decision in this module's repo.md.
+ */
 export const BasePresenter =
   <T extends object>() =>
   <D extends AsyncStateDeps>(asyncDependencies?: (props: T) => D) => {
@@ -116,10 +179,8 @@ export const BasePresenter =
         )
       }
 
-      // Sync props is called initially as well as any time the props change. Note that props are
-      // not observable, so they won't work in computeds. Presenters have to use
-      // `@ga.presenter.computed_DO_NOT_USE_PROPS` to indicate that they're using a computed that
-      // doesn't use props. If you want to react to changes in props, use `afterMountOrPropChange`.
+      // Runs during render, on mount and on every prop change. The doc on `BasePresenter` says why
+      // it only assigns, and what to use instead of reacting to props.
       async syncProps(props: T): Promise<AnyAsyncState[]> {
         Object.assign(this.props, props)
 

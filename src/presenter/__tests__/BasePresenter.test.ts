@@ -960,6 +960,33 @@ describe("#BasePresenter", () => {
 
         expect(presenter.viewCalls).toEqual([3, 7])
       })
+
+      it("this.reaction({ withProps: true }) ignores withProps and survives a prop change", () => {
+        @ga.observableClass
+        class TestPresenter extends BasePresenter<{ multiplier: number }>()() {
+          count = 0
+          effectArgs: number[] = []
+
+          override afterMount() {
+            this.reaction(
+              () => this.count * this.props.multiplier,
+              (val) => {
+                this.effectArgs.push(val)
+              },
+              { withProps: true },
+            )
+          }
+        }
+
+        const presenter = new TestPresenter({ multiplier: 2 })
+        presenter.afterMountBase()
+        presenter.destroyAfterMountOrOnPropChangeDestructors()
+        presenter.syncProps({ multiplier: 3 })
+
+        runInAction(() => (presenter.count = 1))
+
+        expect(presenter.effectArgs).toEqual([3])
+      })
     })
 
     describe("destructor routing", () => {
@@ -1011,6 +1038,30 @@ describe("#BasePresenter", () => {
         expect(destructor).not.toHaveBeenCalled()
 
         presenter.destroyAfterMountOrOnPropChangeDestructors()
+
+        expect(destructor).toHaveBeenCalledTimes(1)
+      })
+
+      it("addDestructor after an await in afterMountOrPropChange outlives the prop-change teardown", async () => {
+        const destructor = jest.fn()
+
+        @ga.observableClass
+        class TestPresenter extends BasePresenter()() {
+          override async afterMountOrPropChange(): Promise<void> {
+            await Promise.resolve()
+            this.addDestructor(destructor)
+          }
+        }
+
+        const presenter = new TestPresenter({})
+        presenter.afterMountBase()
+        await presenter.afterMountOrPropChangeBase()
+
+        presenter.destroyAfterMountOrOnPropChangeDestructors()
+
+        expect(destructor).not.toHaveBeenCalled()
+
+        presenter.destroy()
 
         expect(destructor).toHaveBeenCalledTimes(1)
       })

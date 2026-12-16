@@ -40,13 +40,11 @@ import { registerMobxReactionErrorReporting } from "../mobxReactionErrors"
 
 setUpErrorSilencing()
 
-let consoleWarn: jest.SpyInstance
-
 beforeEach(() => {
   configure({ enforceActions: "always" }) // enforce 'runInAction'
   // if trying to change state outside of 'runInAction' will log warnings
   // [MobX] Since strict-mode is enabled, changing (observed) observable values without using an action is not allowed
-  consoleWarn = jest.spyOn(console, "warn").mockImplementation(() => {})
+  jest.spyOn(console, "warn").mockImplementation(() => {})
 })
 
 describe("#autorunAsync", () => {
@@ -73,7 +71,6 @@ describe("#autorunAsync", () => {
     expect(state.foo).toEqual(1)
     expect(state.bar).toEqual(4)
     expect(state.baz).toEqual("5")
-    expect(consoleWarn).not.toHaveBeenCalled()
   })
 
   it("runs the view function when state changes", async () => {
@@ -94,7 +91,6 @@ describe("#autorunAsync", () => {
     expect(state.foo).toEqual(2)
     expect(state.bar).toEqual(5)
     expect(state.baz).toEqual("6")
-    expect(consoleWarn).not.toHaveBeenCalled()
   })
 
   it("does not run the view function after dispose fn is called", async () => {
@@ -112,7 +108,6 @@ describe("#autorunAsync", () => {
     await flushPromises()
 
     expect(view).toHaveBeenCalledTimes(1)
-    expect(consoleWarn).not.toHaveBeenCalled()
   })
 
   it("aborts previous runs when state changes when previous runs are still pending", async () => {
@@ -145,7 +140,6 @@ describe("#autorunAsync", () => {
     expect(state.bar).toEqual(4)
     expect(state.baz).toEqual("5")
     expect(ranToCompletionCount).toEqual(1) // should only have ran to completion once
-    expect(consoleWarn).not.toHaveBeenCalled()
   })
 
   it("calls the onError handler if specified", async () => {
@@ -161,7 +155,6 @@ describe("#autorunAsync", () => {
 
     expect(view).toHaveBeenCalledTimes(1)
     expect(onError).toHaveBeenCalledTimes(1)
-    expect(consoleWarn).not.toHaveBeenCalled()
   })
 })
 

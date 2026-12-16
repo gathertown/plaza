@@ -1,5 +1,6 @@
 import { expectTypeOf } from "expect-type"
 
+import { setUpErrorSilencing, silenceLoggerErrors } from "../../testing"
 import { createErrorClass, guaranteedError, suppressError, suppressSyncError } from "../errors"
 
 describe("#createErrorClass", () => {
@@ -126,6 +127,8 @@ describe("suppressSyncError", () => {
 
 /* eslint-disable jest/no-conditional-expect -- deliberately testing inside a try/catch */
 describe("#guaranteedError", () => {
+  setUpErrorSilencing()
+
   it("runs the error when it's given an Error", () => {
     try {
       // noinspection ExceptionCaughtLocallyJS
@@ -138,7 +141,7 @@ describe("#guaranteedError", () => {
   })
 
   it("reports a bad error when something other than an Error is thrown", () => {
-    jest.spyOn(console, "error").mockImplementation(() => {})
+    silenceLoggerErrors("Caught error not instanceof Error.")
     try {
       // DO NOT pattern off throwing a non-error, you should always `throw new Error(...)`
       // This is for testing purposes only.
@@ -147,16 +150,6 @@ describe("#guaranteedError", () => {
     } catch (err) {
       const e = guaranteedError(err)
       expect(e).toEqual(new Error("Thrown error was not an instance of Error"))
-      expect(console.error).toHaveBeenCalledWith(
-        expect.stringMatching(`Caught error not instanceof Error.
-
-  Original error: should not throw this way
-
-  Stacktrace:
-
-Error: Thrown error was not an instance of Error
-    at`),
-      )
     }
   })
 })

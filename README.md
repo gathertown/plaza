@@ -66,9 +66,11 @@ A presenter has three lifecycle hooks. Keep the constructor empty, because field
 
 - `afterObservable()` runs once before the first render. Set local state here, and seed it from observables with `this.reaction(..., { fireImmediately: true })` or `this.autorun()`. Don't change global state.
 - `afterMount()` runs once after the component mounts. Load data, add listeners and change global state here. Destructors added with `this.addDestructor()` run on unmount.
-- `afterMountOrPropChange()` runs after mount and again whenever props change. Props aren't observable, so anything that depends on them goes here. Its destructors run before the next prop change.
+- `afterMountOrPropChange()` runs after mount and again whenever props change. Props aren't observable, so side effects that depend on them go here. Its destructors run before the next prop change.
 
-`this.reaction()` and `this.autorun()` register only once the presenter mounts, so a render React throws away leaves no subscription behind. Pass `{ withProps: true }` to re-register on every prop change. For async work in a hook, start it without returning the promise, because only the synchronous part runs inside the hook's scope.
+A getter that reads `this.props` is current in the same render. A computed that reads them doesn't re-run when they change, and a `withProps` reaction fires on a prop change only with `fireImmediately`. `BasePresenter`'s doc comment has the recipes for state that depends on props.
+
+`this.reaction()` and `this.autorun()` register only once the presenter mounts, so a render React throws away leaves no subscription behind. To follow a prop, register in `afterObservable` with `{ withProps: true, fireImmediately: true }`. After mount, `withProps` is ignored. For async work in a hook, start it without returning the promise, because only the synchronous part runs inside the hook's scope.
 
 ## A presenter
 
